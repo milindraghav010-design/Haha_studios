@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MODDED MINECRAFT</title>
+<style>
+:root{--glass:#101820c9;--green:#75e36f}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:system-ui,Arial}
+canvas{display:block;touch-action:none}
+#brand{position:fixed;top:10px;left:12px;z-index:3;font-weight:900;letter-spacing:1px;text-shadow:0 2px 5px #000}
+#hud{position:fixed;top:10px;right:10px;z-index:3;background:var(--glass);padding:8px 11px;border-radius:10px;font-size:12px;line-height:1.6}
+#menu{position:fixed;inset:0;z-index:10;display:grid;place-content:center;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 38%,#438e59 0,#163b35 36%,#09131d 78%)}
+#menu h1{font-size:clamp(30px,8vw,58px);line-height:1.05;margin:0;color:#a4ff91;text-shadow:0 5px #24572a,0 9px 20px #000}
+#menu p{color:#d7eadb;margin:12px 0 24px}
+button{border:0;border-radius:10px;background:#78dc68;color:#102313;font-weight:900;padding:12px 16px;font-size:15px;box-shadow:0 4px #326b36}
+#menu button{min-width:210px;margin:6px}
+#menu small{margin-top:18px;color:#c6d8cd}
+#toolbar{position:fixed;z-index:4;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:5px;background:#101820b9;padding:6px;border-radius:12px}
+.slot{width:42px;height:42px;padding:3px;background:#ffffff25;border:2px solid #ffffff70;color:#fff;box-shadow:none;font-size:10px}
+.slot.active{border-color:#a6ff83;background:#8bdc6540}
+#controls{position:fixed;z-index:4;bottom:72px;left:12px;right:12px;display:none;justify-content:space-between;align-items:end;pointer-events:none}
+.pad,.acts{pointer-events:auto;display:grid;gap:5px}
+.pad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,45px)}
+.pad button,.acts button{background:#15202ac9;color:#fff;border:1px solid #ffffff70;box-shadow:none;padding:0;touch-action:none}
+.pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+.acts{grid-template-columns:repeat(2,62px)}.acts button{height:44px;font-size:11px}
+#cross{position:fixed;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;text-shadow:0 1px 4px #000;pointer-events:none}
+#toast{position:fixed;z-index:8;bottom:126px;left:50%;transform:translateX(-50%);background:#101820dc;padding:8px 12px;border-radius:9px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+#help{position:fixed;z-index:3;left:10px;top:54px;font-size:11px;background:#101820a8;padding:6px 8px;border-radius:8px}
+@media(hover:hover) and (pointer:fine){#controls{display:none!important}}
+</style>
+</head>
+<body>
+<div id="brand">MODDERS PRESENTS</div>
+<div id="hud">❤ 20 &nbsp; 🍗 20<br><span id="coords">X 0 · Y 0 · Z 0</span><br><span id="mode">SURVIVAL</span></div>
+<div id="help">WASD move · Mouse look · Click mine · Right-click place</div>
+<div id="cross">＋</div>
+<div id="toast"></div>
+<div id="toolbar">
+ <button class="slot active" data-block="grass">GRASS</button>
+ <button class="slot" data-block="dirt">DIRT</button>
+ <button class="slot" data-block="stone">STONE</button>
+ <button class="slot" data-block="wood">WOOD</button>
+ <button class="slot" data-block="leaves">LEAVES</button>
+</div>
+<div id="controls">
+ <div class="pad"><button class="up" data-move="forward">▲</button><button class="left" data-move="left">◀</button><button class="down" data-move="back">▼</button><button class="right" data-move="right">▶</button></div>
+ <div class="acts"><button id="jump">JUMP</button><button id="mine">MINE</button><button id="place">PLACE</button><button id="save">SAVE</button></div>
+</div>
+<div id="menu">
+ <h1>MODDED<br>MINECRAFT</h1>
+ <p>Build • Explore • Create your world</p>
+ <button id="start">START WORLD</button>
+ <button id="continue">LOAD SAVED WORLD</button>
+ <button id="settings">SETTINGS</button>
+ <small>Browser Edition · Early playable prototype</small>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+const menu=document.querySelector('#menu'),toastEl=document.querySelector('#toast');
+let scene,camera,renderer,world={},selected='grass',started=false,keys={},touchMove={},yaw=0,pitch=0,player={x:0,y:2,z:5},blocks=[];
+const colors={grass:0x63b34f,dirt:0x8b5a35,stone:0x888d91,wood:0x80512e,leaves:0x287b3b};
+function toast(t){toastEl.textContent=t;toastEl.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>toastEl.style.opacity=0,1400)}
+function key(x,y,z){return `${x},${y},${z}`}
+function addBlock(x,y,z,type,save=true){
+ const k=key(x,y,z); if(world[k])return;
+ const geo=new THREE.BoxGeometry(1,1,1),mat=new THREE.MeshLambertMaterial({color:colors[type]||colors.dirt});
+ const mesh=new THREE.Mesh(geo,mat);mesh.position.set(x,y,z);mesh.userData={x,y,z,type};scene.add(mesh);world[k]=mesh;
+ if(save)blocks.push({x,y,z,type});
+}
+function removeBlock(mesh){const d=mesh.userData;scene.remove(mesh);delete world[key(d.x,d.y,d.z)];blocks=blocks.filter(b=>!(b.x===d.x&&b.y===d.y&&b.z===d.z))}
+function terrain(){
+ for(let x=-14;x<=14;x++)for(let z=-14;z<=14;z++){
+  const h=Math.floor( Math.sin(x*.34)*1.2 + Math.cos(z*.27)*1.1 );
+  for(let y=-2;y<=h;y++)addBlock(x,y,z,y===h?'grass':y>-2?'dirt':'stone');
+  if((x*17+z*13)%47===0 && Math.abs(x)>2){for(let y=h+1;y<h+4;y++)addBlock(x,y,z,'wood');for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=2;dy<=4;dy++)if(Math.abs(dx)+Math.abs(dz)+(dy===4?1:0)<5)addBlock(x+dx,h+dy,z+dz,'leaves')}
+ }
+}
+function init(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x8ac8ed);scene.fog=new THREE.Fog(0x8ac8ed,18,55);
+ camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);camera.position.set(player.x,player.y,player.z);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;document.body.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x526b3e,2));
+ const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(10,22,12);sun.castShadow=true;scene.add(sun);
+ terrain();camera.rotation.order='YXZ';updateHUD();animate();
+}
+function updateHUD(){document.querySelector('#coords').textContent=`X ${Math.round(player.x)} · Y ${Math.round(player.y)} · Z ${Math.round(player.z)}`}
+function animate(){
+ requestAnimationFrame(animate);if(!started)return;
+ const forward=(keys.KeyW||touchMove.forward?1:0)-(keys.KeyS||touchMove.back?1:0),side=(keys.KeyD||touchMove.right?1:0)-(keys.KeyA||touchMove.left?1:0);
+ const speed=.095,dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed,dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed;
+ player.x+=dx;player.z+=dz;camera.position.set(player.x,player.y,player.z);camera.rotation.set(pitch,yaw,0,'YXZ');updateHUD();renderer.render(scene,camera);
+}
+const ray=new THREE.Raycaster();
+function target(){ray.setFromCamera(new THREE.Vector2(0,0),camera);return ray.intersectObjects(Object.values(world),false)[0]}
+function mine(){const hit=target();if(hit){removeBlock(hit.object);toast('Block mined')}else toast('No block in reach')}
+function place(){const hit=target();if(!hit)return toast('Aim at a block first');const n=hit.face.normal,p=hit.object.position;addBlock(Math.round(p.x+n.x),Math.round(p.y+n.y),Math.round(p.z+n.z),selected);toast(selected.toUpperCase()+' placed')}
+function save(){localStorage.setItem('mm_world',JSON.stringify(blocks));toast('World saved on this device')}
+function load(){const data=localStorage.getItem('mm_world');if(!data){toast('No saved world yet');return}for(const m of Object.values(world))scene.remove(m);world={};blocks=[];JSON.parse(data).forEach(b=>addBlock(b.x,b.y,b.z,b.type));toast('World loaded')}
+document.querySelector('#start').onclick=()=>{menu.style.display='none';started=true;if(!scene)init();toast('World started')};
+document.querySelector('#continue').onclick=()=>{menu.style.display='none';started=true;if(!scene)init();else{};load()};
+document.querySelector('#settings').onclick=()=>alert('Controls: WASD or on-screen arrows. Mouse drag or touch drag to look. Select a block from the hotbar. Save stores the world on this device.');
+document.querySelectorAll('.slot').forEach(b=>b.onclick=()=>{document.querySelectorAll('.slot').forEach(x=>x.classList.remove('active'));b.classList.add('active');selected=b.dataset.block});
+document.querySelector('#mine').onclick=mine;document.querySelector('#place').onclick=place;document.querySelector('#save').onclick=save;
+document.querySelector('#jump').onclick=()=>{player.y+=.8;setTimeout(()=>player.y=2,350)};
+document.querySelectorAll('[data-move]').forEach(b=>{const k=b.dataset.move;b.addEventListener('pointerdown',e=>{e.preventDefault();touchMove[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>touchMove[k]=false))});
+window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')player.y+=.4;if(e.code==='KeyE')place()});
+window.addEventListener('keyup',e=>keys[e.code]=false);
+let dragging=false,lastX=0,lastY=0;
+rendererPointerSetup();
+function rendererPointerSetup(){document.addEventListener('pointerdown',e=>{if(!started)return;if(e.target.closest('button'))return;dragging=true;lastX=e.clientX;lastY=e.clientY});
+ document.addEventListener('pointerup',()=>dragging=false);
+ document.addEventListener('pointermove',e=>{if(!dragging||!started)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.006;pitch=Math.max(-1.35,Math.min(1.35,pitch-dy*.006))});
+ document.addEventListener('contextmenu',e=>{if(started){e.preventDefault();place()}});
+ document.addEventListener('click',e=>{if(started&&!e.target.closest('button')&&e.pointerType!=='touch')mine()});
+}
+window.addEventListener('resize',()=>{if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script>
+</body></html>
